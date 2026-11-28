@@ -107,7 +107,7 @@ export default function SwarmHome({ repos }: { repos: RepoCard[] }) {
             <Frame id="build" index="03" label="Designed & built" note="Hita · Independent working product">
                 <div className="cv-build">
                     <Link href="/projects/hita" className="cv-build-preview" aria-label="View Hita case study">
-                        <Image src="/images/projects/hita.png" alt="Hita travel companion interface" fill sizes="(max-width: 1080px) 90vw, 44vw" data-sw="image" data-sw-label="Hita" />
+                        <Image src="/images/projects/hita-home.png" alt="Hita travel homepage with destination search, fares, restaurants, and safety categories" fill sizes="(max-width: 1080px) 90vw, 44vw" data-sw="image" data-sw-label="Hita" />
                     </Link>
                     <div className="cv-build-copy">
                         <h3 className="cv-h2" data-sw="text">Testing the idea by building it.</h3>

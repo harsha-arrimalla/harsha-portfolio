@@ -840,7 +840,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
     accentSecondary: '#38BDF8',
     surfaceTint: 'rgba(99, 102, 241, 0.14)',
     logo: '/images/projects/hita_logo.png',
-    heroImage: '/images/projects/hita.png',
+    heroImage: '/images/projects/hita-home.png',
     tagline: 'A solo-built AI travel companion powered by a 12-agent orchestrator that plans and adapts trips the way a thoughtful local friend would.',
     thesis: 'Trip planning isn’t form configuration—it’s an evolving conversation shaped by weather, energy, budget, and safety.',
     summary:
