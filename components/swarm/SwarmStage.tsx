@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { SwarmEngine } from '@/lib/swarm/engine';
+import { usePathname } from 'next/navigation';
+import { DEFAULT_SWARM_SPEED, SwarmEngine } from '@/lib/swarm/engine';
 import type { SwarmStats } from '@/lib/swarm/types';
 
 /**
@@ -9,7 +10,7 @@ import type { SwarmStats } from '@/lib/swarm/types';
  *
  * Whether it runs at all is decided before first paint by the inline script in
  * the layout, which adds `sw-armed` to <html>. This component only trusts that
- * class — so the no-JS, reduced-motion, touch and already-seen paths all render
+ * class — so the no-JS, reduced-motion and touch paths all render
  * the finished page with no flash and no work done here.
  *
  * The stage is never faded out while cursors are still on it. They walk off
@@ -19,15 +20,17 @@ import type { SwarmStats } from '@/lib/swarm/types';
 const EMPTY: SwarmStats = { done: 0, total: 0, agents: 0, phase: 'building', workers: 0, seconds: 0 };
 
 export default function SwarmStage() {
+    const pathname = usePathname();
     const stageRef = useRef<HTMLDivElement>(null);
     const vectorRef = useRef<SVGSVGElement>(null);
     const cursorsRef = useRef<HTMLDivElement>(null);
     const badgesRef = useRef<HTMLDivElement>(null);
     const engineRef = useRef<SwarmEngine | null>(null);
+    const speedRef = useRef(DEFAULT_SWARM_SPEED);
 
     const [armed, setArmed] = useState(false);
     const [stats, setStats] = useState<SwarmStats>(EMPTY);
-    const [speed, setSpeed] = useState(1);
+    const [speed, setSpeed] = useState(DEFAULT_SWARM_SPEED);
 
     const run = useCallback(() => {
         const stage = stageRef.current;
@@ -51,6 +54,7 @@ export default function SwarmStage() {
             },
         );
         engineRef.current = engine;
+        engine.speed = speedRef.current;
         engine.mount(main);
         // Debug handle: lets the build be inspected from the console.
         (window as unknown as { __swarm?: SwarmEngine }).__swarm = engine;
@@ -58,37 +62,62 @@ export default function SwarmStage() {
 
     // Decided before paint by the inline script; this only reads the verdict.
     useEffect(() => {
+        if (pathname !== '/') {
+            engineRef.current?.destroy();
+            document.documentElement.classList.remove('sw-armed');
+            setArmed(false);
+            return;
+        }
         if (document.documentElement.classList.contains('sw-armed')) setArmed(true);
-    }, []);
+    }, [pathname]);
 
-    // Starts only once `armed` has rendered the stage, so the refs exist.
-    // Two frames on top of that lets fonts and layout settle before anything
-    // is measured — a box drawn to a pre-webfont rectangle is visibly wrong.
+    // Wait for actual font readiness, not just two frames of fallback typography.
+    // If the network stalls, start with the available font; the engine observes
+    // later font/layout changes and retargets active gestures.
     useEffect(() => {
         if (!armed) return;
         let id = 0;
-        id = window.requestAnimationFrame(() => {
-            id = window.requestAnimationFrame(run);
-        });
+        let cancelled = false;
+        let started = false;
+        const start = () => {
+            if (cancelled || started) return;
+            started = true;
+            window.clearTimeout(fallback);
+            id = window.requestAnimationFrame(() => {
+                id = window.requestAnimationFrame(run);
+            });
+        };
+        const fallback = window.setTimeout(start, 1500);
+        void document.fonts.ready.then(start, start);
         return () => {
+            cancelled = true;
+            window.clearTimeout(fallback);
             window.cancelAnimationFrame(id);
             engineRef.current?.destroy();
             engineRef.current = null;
         };
     }, [armed, run]);
 
-    // A resize invalidates every measurement, so re-measure what is still pending.
+    // Switch to the readable fallback immediately when the device or motion
+    // preference changes mid-build. The engine handles eligible desktop reflow.
     useEffect(() => {
         if (!armed) return;
-        let t = 0;
-        const onResize = () => {
-            window.clearTimeout(t);
-            t = window.setTimeout(() => engineRef.current?.remeasure(), 180);
+        const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+        const pointer = window.matchMedia('(pointer: fine)');
+        const check = () => {
+            if (!reduced.matches && pointer.matches && window.innerWidth > 900) return;
+            document.documentElement.classList.add('sw-revealed');
+            document.documentElement.classList.remove('sw-armed');
+            setArmed(false);
         };
-        window.addEventListener('resize', onResize);
+        window.addEventListener('resize', check);
+        reduced.addEventListener('change', check);
+        pointer.addEventListener('change', check);
+        check();
         return () => {
-            window.clearTimeout(t);
-            window.removeEventListener('resize', onResize);
+            window.removeEventListener('resize', check);
+            reduced.removeEventListener('change', check);
+            pointer.removeEventListener('change', check);
         };
     }, [armed]);
 
@@ -101,7 +130,12 @@ export default function SwarmStage() {
 
     const dismiss = useCallback(() => {
         const engine = engineRef.current;
-        if (!engine) return;
+        if (!engine) {
+            document.documentElement.classList.add('sw-revealed');
+            document.documentElement.classList.remove('sw-armed');
+            setArmed(false);
+            return;
+        }
         try {
             sessionStorage.setItem('sw:seen', '1');
         } catch {
@@ -114,8 +148,10 @@ export default function SwarmStage() {
     }, [stats.phase]);
 
     const cycleSpeed = () => {
-        const next = speed >= 3 ? 1 : speed + 1;
+        const speeds = [1, 2, 2.5, 3];
+        const next = speeds[(speeds.indexOf(speed) + 1) % speeds.length];
         setSpeed(next);
+        speedRef.current = next;
         if (engineRef.current) engineRef.current.speed = next;
     };
 
@@ -134,15 +170,15 @@ export default function SwarmStage() {
     const built = stats.phase !== 'building';
 
     return (
-        <div className="sw-stage" ref={stageRef} aria-hidden="true">
-            <div className="sw-rulers" data-hidden={built || undefined}>
+        <div className="sw-stage" ref={stageRef}>
+            <div className="sw-rulers" data-hidden={built || undefined} aria-hidden="true">
                 <div className="sw-ruler sw-ruler-x" />
                 <div className="sw-ruler sw-ruler-y" />
             </div>
 
-            <svg className="sw-vector" ref={vectorRef} />
-            <div className="sw-badges" ref={badgesRef} />
-            <div className="sw-cursors" ref={cursorsRef} />
+            <svg className="sw-vector" ref={vectorRef} aria-hidden="true" />
+            <div className="sw-badges" ref={badgesRef} aria-hidden="true" />
+            <div className="sw-cursors" ref={cursorsRef} aria-hidden="true" />
 
             <div className="sw-hud" data-hidden={stats.phase === 'leaving' || undefined}>
                 {built ? (

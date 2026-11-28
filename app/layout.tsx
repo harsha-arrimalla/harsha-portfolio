@@ -6,7 +6,6 @@ import './swarm.css';
 import Header from '@/components/Header';
 import Smooth from '@/components/Smooth';
 import Cursor from '@/components/Cursor';
-import Preloader from '@/components/Preloader';
 import SwarmStage from '@/components/swarm/SwarmStage';
 import { Analytics } from '@vercel/analytics/next';
 import { SITE } from '@/lib/site';
@@ -14,11 +13,11 @@ import { SITE } from '@/lib/site';
 export const metadata: Metadata = {
   title: `${SITE.name} — ${SITE.role}`,
   description:
-    'Seven end-to-end case studies in AI, enterprise, fintech and healthcare product design, plus the open-source work behind them.',
+    'Senior Product Designer at Mondee. Shipped work in creator onboarding, enterprise AI travel, and B2B booking tools, with independent products built in code.',
   openGraph: {
     title: `${SITE.name} — ${SITE.role}`,
     description:
-      'Seven end-to-end case studies in AI, enterprise, fintech and healthcare product design.',
+      'Product design for complex workflows and AI products. Explore shipped work at Mondee, design decisions, outcomes, and independent builds.',
     type: 'website',
   },
 };
@@ -26,17 +25,14 @@ export const metadata: Metadata = {
 // Applies the stored theme before first paint so the page never flashes.
 const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem('hx-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t)}}catch(e){}})()`;
 
-// Decides, before the first pixel, whether the swarm builds this page. Hiding
-// the content is the one thing that must not wait for hydration — otherwise
-// the page flashes in and then gets drawn again. Every bail-out here leaves
-// the page rendering normally: no JS, reduced motion, touch, narrow viewport,
-// or a visitor who has already watched it once this session.
+// Automatically build the homepage on desktop; keep the original reduced-motion
+// and touch fallbacks. Running before paint avoids a flash of finished content.
 const SWARM_SCRIPT = `(function(){try{
+if(location.pathname!=='/')return;
 if(!window.matchMedia)return;
 if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
 if(!matchMedia('(pointer: fine)').matches)return;
-if(innerWidth<900)return;
-if(sessionStorage.getItem('sw:seen'))return;
+if(innerWidth<=900)return;
 document.documentElement.classList.add('sw-armed');
 }catch(e){}})()`;
 
@@ -48,6 +44,8 @@ export default function RootLayout({
       <head>
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        {/* Root App Router layout shares this stylesheet across every route. */}
+        {/* eslint-disable-next-line @next/next/no-page-custom-font */}
         <link
           href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap"
           rel="stylesheet"
@@ -59,7 +57,6 @@ export default function RootLayout({
         <a className="hx-skip" href="#main">
           Skip to content
         </a>
-        <Preloader />
         <Smooth />
         <Cursor />
         <SwarmStage />

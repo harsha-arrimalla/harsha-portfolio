@@ -31,15 +31,19 @@ export default function Smooth() {
 
     // Anchor links need to go through Lenis or they jump out of sync.
     const onClick = (e: MouseEvent) => {
+      if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
       const link = (e.target as HTMLElement)?.closest?.('a[href^="#"], a[href^="/#"]');
       if (!link) return;
       const href = link.getAttribute('href') || '';
       const id = href.slice(href.indexOf('#'));
       if (id.length < 2) return;
-      const target = document.querySelector(id);
+      const target = document.getElementById(id.slice(1));
       if (!target) return;
       e.preventDefault();
-      lenis.scrollTo(target as HTMLElement, { offset: -70 });
+      if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+      target.focus({ preventScroll: true });
+      history.pushState(null, '', id);
+      lenis.scrollTo(target, { offset: -90, immediate: id === '#main' });
     };
 
     document.addEventListener('click', onClick);
@@ -49,7 +53,7 @@ export default function Smooth() {
     const settle = window.setTimeout(() => {
       ScrollTrigger.refresh();
       if (window.location.hash.length > 1) {
-        const target = document.querySelector(window.location.hash);
+        const target = document.getElementById(window.location.hash.slice(1));
         if (target) lenis.scrollTo(target as HTMLElement, { offset: -70, immediate: true });
       }
     }, 450);

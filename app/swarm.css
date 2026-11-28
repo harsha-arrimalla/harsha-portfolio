@@ -28,23 +28,14 @@ html.sw-armed [data-sw] {
 
 html.sw-armed [data-sw].sw-on {
     opacity: 1;
-    transition: opacity 0.2s ease;
 }
 
 html.sw-armed [data-sw].sw-instant {
     transition: none;
 }
 
-/* The picture arrives top to bottom, the way a slow image used to load. */
-html.sw-armed [data-sw='image'].sw-on {
-    clip-path: inset(0 0 calc((1 - var(--sw-p, 1)) * 100%) 0);
-}
-
-/* A rule is drawn, not faded. */
-html.sw-armed [data-sw='line'].sw-on {
-    transform-origin: left center;
-    transform: scaleX(var(--sw-p, 1));
-}
+/* Image and line clips are driven directly by their drawing cursor. There is
+   deliberately no CSS transition or second timeline behind those gestures. */
 
 /* Typed text: each unit appears as the caret passes it, with no transition —
    a fade here reads as loading, and the point is that someone is typing. */
@@ -62,6 +53,13 @@ html.sw-revealed [data-sw] .sw-u {
     opacity: 1 !important;
     clip-path: none !important;
     transform: none !important;
+}
+
+/* Keyboard users can reach an action before its drawing finishes. */
+html.sw-armed [data-sw]:focus-within,
+html.sw-armed [data-sw]:focus-within .sw-u {
+    opacity: 1 !important;
+    clip-path: none !important;
 }
 
 /* ------------------------------------------------------------ the stage */
@@ -82,16 +80,6 @@ html.sw-revealed [data-sw] .sw-u {
     height: 100%;
     overflow: visible;
     shape-rendering: crispEdges;
-}
-
-.sw-caret {
-    animation: sw-blink 1s steps(1) infinite;
-}
-
-@keyframes sw-blink {
-    50% {
-        opacity: 0;
-    }
 }
 
 /* ---------------------------------------------------------- the cursors */
@@ -133,7 +121,6 @@ html.sw-revealed [data-sw] .sw-u {
     position: absolute;
     top: 0;
     left: 0;
-    margin-left: -50%;
     padding: 2px 6px 3px;
     border-radius: 3px;
     background: var(--sw-blue);

@@ -141,6 +141,8 @@
     align-items: center;
     gap: 8px;
     color: var(--ink);
+    margin: 0;
+    font-weight: 500;
 }
 
 /* The little frame handle, borrowed from every design tool's layer list. */
@@ -165,7 +167,7 @@
     font-family: var(--display);
     font-weight: 700;
     font-stretch: 112%;
-    font-size: clamp(44px, 8.6vw, 132px);
+    font-size: clamp(36px, 5.1vw, 78px);
     line-height: 0.93;
     letter-spacing: -0.035em;
     text-transform: uppercase;
@@ -192,9 +194,9 @@
 
 .cv-cover-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 0.95fr);
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: clamp(32px, 5vw, 80px);
-    align-items: end;
+    align-items: center;
 }
 
 .cv-cover-copy {
@@ -230,7 +232,7 @@
     font-size: clamp(17px, 1.5vw, 23px);
     line-height: 1.48;
     color: var(--ink);
-    max-width: 30ch;
+    max-width: 42ch;
     margin: 0;
 }
 
@@ -392,7 +394,7 @@
 .cv-work {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 14px;
+    gap: 32px;
 }
 
 .cv-case {
@@ -412,14 +414,20 @@
 
 .cv-case:first-child {
     grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(24px, 4vw, 56px);
+    align-items: center;
 }
 
 .cv-case-plate {
     position: relative;
+    width: 100%;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    aspect-ratio: 16 / 7;
+    aspect-ratio: 16 / 10;
     border-radius: 4px;
     background: color-mix(in srgb, var(--accent) 12%, var(--panel));
     overflow: hidden;
@@ -427,7 +435,7 @@
 }
 
 .cv-case:first-child .cv-case-plate {
-    aspect-ratio: 21 / 6;
+    aspect-ratio: 4 / 3;
 }
 
 .cv-case-plate[data-tone='light'] {
@@ -568,7 +576,7 @@
     font-family: var(--display);
     font-weight: 700;
     font-stretch: 110%;
-    font-size: clamp(32px, 5vw, 76px);
+    font-size: clamp(28px, 3vw, 44px);
     line-height: 1;
     letter-spacing: -0.03em;
     text-transform: uppercase;
@@ -833,7 +841,7 @@
     }
 
     .cv-case:first-child {
-        grid-column: auto;
+        grid-column: 1 / -1;
     }
 
     .cv-exp-row {
@@ -846,6 +854,9 @@
 }
 
 @media (max-width: 720px) {
+    .cv-case:first-child {
+        display: flex;
+    }
     .cv-caps,
     .cv-work,
     .cv-repos,
@@ -879,4 +890,35 @@
     .cv-colophon span:last-child {
         text-align: left;
     }
+}
+
+.cv-cover .cv-display { margin: 0; }
+.cv-cover-copy { gap: 18px; }
+.cv-availability { margin: 0; color: var(--ink-soft); font-size: 14px; }
+.cv-case-copy { display: flex; flex: 1; flex-direction: column; gap: 16px; min-width: 0; }
+.cv-case-copy p { margin: 0; }
+.cv-case-plate img { object-fit: contain; padding: 12px; }
+.cv-case-summary { font-size: clamp(20px, 1.9vw, 28px); line-height: 1.35; text-wrap: balance; }
+.cv-case-result { font-size: 17px; line-height: 1.55; color: var(--ink); padding-top: 16px; border-top: 1px solid var(--rule); }
+.cv-case-caption { font-size: 13px; }
+.cv-case-cta { display: inline-flex; align-items: center; min-height: 44px; }
+.cv-working-notes { margin: 0; padding-left: 20px; color: var(--ink-soft); }
+.cv-working-notes li + li { margin-top: 14px; }
+.cv-working-notes strong { color: var(--ink); }
+.cv-build-preview { position: relative; display: block; width: 100%; min-width: 0; aspect-ratio: 4 / 3; background: var(--panel); }
+.cv-build-preview img { object-fit: contain; }
+.cv-build-copy .cv-h2 { margin-bottom: 0; }
+.cv-explorations { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; }
+.cv-exploration h3 { font-family: var(--display); font-size: 24px; margin: 0 0 16px; }
+.cv-exploration p { margin-bottom: 16px; }
+.cv-source-section { margin-top: 48px; border-block: 1px solid var(--rule); }
+.cv-source-section summary { cursor: pointer; padding-block: 22px; }
+.cv-source-section .cv-repos { padding-bottom: 24px; }
+.cv-contact-email { overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+    .cv-explorations { grid-template-columns: minmax(0, 1fr); }
+    .cv-cover { padding-top: 104px; }
+    .cv-cover-grid { gap: 24px; }
+    .cv-case { padding: 20px; }
+    .cv-case-head { flex-wrap: wrap; gap: 8px; }
 }

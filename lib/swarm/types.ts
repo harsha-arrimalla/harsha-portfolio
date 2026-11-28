@@ -32,6 +32,8 @@ export interface SwarmItem {
     doneAt: number;
     /** Word/char spans, prepared once for text items. */
     spans: HTMLElement[];
+    /** Document-space text fragments, measured together before animation writes. */
+    spanRects: { x: number; y: number; w: number; h: number }[];
     /** Scroll position past which this item is allowed to start. */
     gate: number;
 }

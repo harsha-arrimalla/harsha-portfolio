@@ -4,7 +4,7 @@
 export const SITE = {
     name: 'Harsha Arrimalla',
     shortName: 'Harsha',
-    role: 'Product Designer & AI Full-Stack Builder',
+    role: 'Senior Product Designer',
     location: 'Hyderabad, India',
     availability: 'Open to senior product design roles and select collaborations',
     email: 'arrimallaharshavardhan@gmail.com',
@@ -20,11 +20,8 @@ export const SITE = {
 } as const;
 
 export const NAV = [
-    { href: '/#about', label: 'About' },
-    { href: '/#capabilities', label: 'Capabilities' },
     { href: '/#work', label: 'Work' },
-    { href: '/#build', label: 'Build' },
-    { href: '/#open-source', label: 'Open source' },
-    { href: '/#experience', label: 'Experience' },
+    { href: '/#about', label: 'About' },
+    { href: SITE.resume, label: 'Résumé' },
     { href: '/#contact', label: 'Contact' },
 ] as const;

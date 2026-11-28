@@ -2,7 +2,7 @@
  * Swarm — the build engine.
  *
  * The page is real, server-rendered HTML. It is hidden on first paint (see the
- * `sw-armed` class), measured once, and then drawn back on screen by a crowd of
+ * `sw-armed` class), measured after text preparation, and drawn by a crowd of
  * cursors: boxes dragged out with a crosshair, text typed with an I-beam, rules
  * pulled with the pen, repeated cards ⌥-dragged off a master.
  *
@@ -26,6 +26,8 @@ import {
 } from './art';
 import type { Agent, Guide, ItemKind, Overlay, SwarmItem, SwarmPhase, SwarmStats } from './types';
 
+export const DEFAULT_SWARM_SPEED = 2.5;
+
 const MIN_AGENTS = 6;
 const MAX_AGENTS = 34;
 /** Agents that never walk off while there is still a page to build. */
@@ -35,13 +37,12 @@ const FLOCK_AGENTS = 22;
 /** How long the flock orbits the reader's pointer before walking off. */
 const FLOCK_SECONDS = 7;
 /** How far below the fold work is allowed to start. */
-const PREROLL = 260;
+const PREROLL = 0;
 /** Past this distance above the viewport, unbuilt work is simply switched on. */
 const CATCHUP = 160;
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a);
 const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v));
-const easeOut = (t: number) => 1 - Math.pow(1 - t, 3);
 const easeInOut = (t: number) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
 
 type Routine = Generator<void, void, number>;
@@ -102,6 +103,21 @@ function prepareText(el: HTMLElement): HTMLElement[] {
     return Array.from(el.querySelectorAll<HTMLElement>('.sw-u'));
 }
 
+/** Read geometry only after all text preparation has finished changing the DOM. */
+function measureItem(item: SwarmItem) {
+    const r = item.el.getBoundingClientRect();
+    item.x = r.left + window.scrollX;
+    item.y = r.top + window.scrollY;
+    item.w = r.width;
+    item.h = r.height;
+    item.gate = item.y;
+    item.spanRects = item.spans.map((span) => {
+        const fragments = span.getClientRects();
+        const rect = fragments[fragments.length - 1] ?? span.getBoundingClientRect();
+        return { x: rect.left + window.scrollX, y: rect.top + window.scrollY, w: rect.width, h: rect.height };
+    });
+}
+
 /* ------------------------------------------------------------------ scan */
 
 export function scan(root: HTMLElement): { items: SwarmItem[]; guides: Guide[] } {
@@ -110,9 +126,14 @@ export function scan(root: HTMLElement): { items: SwarmItem[]; guides: Guide[] }
     const byEl = new Map<HTMLElement, SwarmItem>();
     const sy = window.scrollY;
 
+    const textSpans = new Map<HTMLElement, HTMLElement[]>();
+    for (const el of nodes) {
+        if (el.dataset.sw === 'text') textSpans.set(el, prepareText(el));
+    }
+
     nodes.forEach((el, order) => {
         const r = el.getBoundingClientRect();
-        if (r.width < 2 || r.height < 2) return;
+        if (r.width <= 0 || r.height <= 0) return;
 
         const kind = (el.dataset.sw || 'rect') as ItemKind;
         let parent: SwarmItem | null = null;
@@ -139,10 +160,11 @@ export function scan(root: HTMLElement): { items: SwarmItem[]; guides: Guide[] }
             label: el.dataset.swLabel || kind,
             state: 'wait',
             doneAt: 0,
-            spans: kind === 'text' ? prepareText(el) : [],
+            spans: textSpans.get(el) ?? [],
+            spanRects: [],
             gate: 0,
         };
-        item.gate = item.y;
+        measureItem(item);
         items.push(item);
         byEl.set(el, item);
     });
@@ -204,8 +226,14 @@ export class SwarmEngine {
     private vectorCache = '';
     private badgeCache = '';
     private sprites = new Map<number, HTMLElement>();
+    private resizeObserver: ResizeObserver | null = null;
+    private root: HTMLElement | null = null;
+    private geometryDirty = false;
+    private layoutRevision = 0;
+    private emittedAt = -Infinity;
+    private emittedPhase: SwarmPhase | null = null;
 
-    speed = 1;
+    speed = DEFAULT_SWARM_SPEED;
 
     constructor(stage: StageRefs, opts: EngineOptions = {}) {
         this.stage = stage;
@@ -215,11 +243,17 @@ export class SwarmEngine {
     /* -------------------------------------------------------- lifecycle */
 
     mount(root: HTMLElement) {
+        this.root = root;
         const { items, guides } = scan(root);
         this.items = items;
         this.guides = guides;
         this.lastScroll = window.scrollY;
         this.frontier = window.scrollY + window.innerHeight;
+        this.resizeObserver = new ResizeObserver(this.remeasure);
+        this.resizeObserver.observe(root);
+        for (const item of items) this.resizeObserver.observe(item.el);
+        window.addEventListener('resize', this.remeasure);
+        document.fonts.addEventListener('loadingdone', this.remeasure);
 
         // Only a couple of agents are permanent. The rest arrive for the work
         // in front of them and walk off when it runs out — a crowd standing
@@ -236,6 +270,8 @@ export class SwarmEngine {
         }
 
         window.addEventListener('pointermove', this.onPointer, { passive: true });
+        root.addEventListener('focusin', this.onFocus);
+        this.onFocus();
         this.startedAt = 0;
         this.last = performance.now();
         this.raf = requestAnimationFrame(this.frame);
@@ -245,9 +281,15 @@ export class SwarmEngine {
     destroy() {
         cancelAnimationFrame(this.raf);
         window.removeEventListener('pointermove', this.onPointer);
+        window.removeEventListener('resize', this.remeasure);
+        document.fonts.removeEventListener('loadingdone', this.remeasure);
+        this.resizeObserver?.disconnect();
+        this.root?.removeEventListener('focusin', this.onFocus);
         this.phase = 'gone';
         for (const el of this.sprites.values()) el.remove();
         this.sprites.clear();
+        this.stage.vector.replaceChildren();
+        this.stage.badges.replaceChildren();
     }
 
     /**
@@ -255,22 +297,31 @@ export class SwarmEngine {
      * cursor drawing to a stale rectangle is the one artefact that reads as a
      * bug rather than a flourish.
      */
-    remeasure() {
-        const sy = window.scrollY;
-        const sx = window.scrollX;
+    remeasure = () => {
+        this.geometryDirty = true;
+    };
+
+    private measure() {
+        let changed = false;
         for (const it of this.items) {
-            if (it.state === 'done') continue;
-            const r = it.el.getBoundingClientRect();
-            it.x = r.left + sx;
-            it.y = r.top + sy;
-            it.w = r.width;
-            it.h = r.height;
-            it.gate = it.y;
+            const { x, y, w, h, spanRects } = it;
+            measureItem(it);
+            changed ||= x !== it.x || y !== it.y || w !== it.w || h !== it.h || spanRects.some((rect, index) => {
+                const next = it.spanRects[index];
+                return !next || rect.x !== next.x || rect.y !== next.y || rect.w !== next.w || rect.h !== next.h;
+            });
         }
         for (const g of this.guides) {
             const first = g.deps[0];
             if (first) g.at = first.x;
         }
+        if (changed) {
+            this.layoutRevision++;
+            // A live gesture will repaint on this tick. A paused selection must
+            // not leave its old outline floating over the reflowed page.
+            for (const agent of this.agents) agent.overlay = null;
+        }
+        this.geometryDirty = false;
     }
 
     /** Switch everything on at once — the skip button, and the reduced-motion path. */
@@ -299,6 +350,7 @@ export class SwarmEngine {
             a.flocking = true;
             a.leaving = false;
             a.gen = null;
+            a.item = null;
             a.overlay = null;
             a.shape = 'arrow';
         }
@@ -313,6 +365,7 @@ export class SwarmEngine {
         for (const a of this.agents) {
             a.flocking = false;
             a.leaving = true;
+            a.item = null;
             a.overlay = null;
             a.shape = 'arrow';
             a.gen = this.leave(a);
@@ -321,10 +374,26 @@ export class SwarmEngine {
     }
 
     private onPointer = (e: PointerEvent) => {
-        this.pointer = { x: e.clientX + window.scrollX, y: e.clientY + window.scrollY };
+        this.pointer = { x: e.clientX, y: e.clientY };
+    };
+
+    private onFocus = () => {
+        const target = document.activeElement;
+        if (!target) return;
+        // Keyboard/mouse interaction takes ownership of the focused surface.
+        // Reveal it once and retire its tasks instead of typing over visible text.
+        const surface = this.items.find((item) => item.el.contains(target));
+        if (!surface) return;
+        for (const item of this.items) {
+            if (surface.el.contains(item.el)) this.settle(item);
+        }
     };
 
     private emit() {
+        // HUD text does not need a React render on every animation frame.
+        if (this.phase === this.emittedPhase && this.time - this.emittedAt < 0.1) return;
+        this.emittedAt = this.time;
+        this.emittedPhase = this.phase;
         this.opts.onStats?.({
             done: this.done,
             total: this.items.length,
@@ -369,7 +438,7 @@ export class SwarmEngine {
 
     private available(): SwarmItem[] {
         const out: SwarmItem[] = [];
-        const limit = this.frontier + PREROLL;
+        const limit = Math.min(this.frontier, window.scrollY + window.innerHeight) + PREROLL;
         for (const it of this.items) {
             if (it.state !== 'wait') continue;
             if (it.gate > limit) continue;
@@ -412,8 +481,20 @@ export class SwarmEngine {
         it.el.classList.add('sw-on');
         if (instant) it.el.classList.add('sw-instant');
         it.el.style.removeProperty('--sw-p');
+        it.el.style.removeProperty('clip-path');
+        it.el.style.removeProperty('transform');
         for (const s of it.spans) s.classList.add('on');
         this.done++;
+    }
+
+    private settle(it: SwarmItem) {
+        this.complete(it, true);
+        const worker = this.agents.find((agent) => agent.item === it);
+        if (!worker) return;
+        worker.item = null;
+        worker.gen = null;
+        worker.overlay = null;
+        worker.shape = 'arrow';
     }
 
     /* -------------------------------------------------------------- loop */
@@ -427,6 +508,8 @@ export class SwarmEngine {
     };
 
     private tick(dt: number) {
+        // Batch layout reads before any cursor, overlay, or reveal writes.
+        if (this.geometryDirty) this.measure();
         this.time += dt;
 
         const sy = window.scrollY;
@@ -438,14 +521,15 @@ export class SwarmEngine {
         // Anything the reader has already scrolled past is switched on rather
         // than queued — the swarm is decoration, never a gate on reading.
         for (const it of this.items) {
-            if (it.state === 'wait' && it.y + it.h < sy - CATCHUP) this.complete(it, true);
+            if (it.state !== 'done' && it.y + it.h < sy - CATCHUP) {
+                this.settle(it);
+            }
         }
 
         const pool = this.available();
-        this.tempo =
-            this.phase === 'leaving'
-                ? 1
-                : clamp(2.2 + this.scrollVel / 850 + pool.length * 0.05, 2.2, 5) * this.speed;
+        // One explicit speed controls movement AND actions. Scrolling must not
+        // suddenly accelerate typing independently of the reader's selection.
+        this.tempo = this.phase === 'leaving' ? 1 : this.speed;
 
         if (this.phase === 'building' && this.done >= this.items.length) this.finish();
 
@@ -560,10 +644,17 @@ export class SwarmEngine {
         a: Agent,
         tx: number,
         ty: number,
-        o: { drag?: boolean; ease?: number; onStep?: () => void } = {},
+        o: {
+            drag?: boolean;
+            ease?: number;
+            duration?: number;
+            from?: () => { x: number; y: number };
+            target?: () => { x: number; y: number };
+            onStep?: () => void;
+        } = {},
     ): Routine {
-        const sx = a.x;
-        const sy = a.y;
+        let sx = a.x;
+        let sy = a.y;
         const dx = tx - sx;
         const dy = ty - sy;
         const dist = Math.hypot(dx, dy);
@@ -578,23 +669,38 @@ export class SwarmEngine {
         // hard. A hand crossing the screen does not take ten times as long as
         // one crossing a card — it just moves faster. Scaling linearly is what
         // makes long travel read as a slow tween instead of a person.
-        const duration = clamp(0.12 + Math.sqrt(dist) * 0.021, 0.14, 0.9) / (o.ease ?? 1) / a.pace;
+        let duration = (o.duration ?? clamp(0.12 + Math.sqrt(dist) * 0.021, 0.14, 0.9)) / (o.ease ?? 1) / a.pace;
 
         // A bounded perpendicular arc. Capped in pixels, not as a fraction of
         // the distance, so a long move bows gently instead of swinging wide.
         const bend = o.drag ? 0 : (Math.random() < 0.5 ? -1 : 1) * rand(0.04, 0.13) * Math.min(dist, 620);
 
         let t = 0;
+        let revision = this.layoutRevision;
         while (t < duration) {
             const dt = yield;
+            const target = o.target?.() ?? { x: tx, y: ty };
+            // Free travel retargets from its current position after a reflow.
+            // Drags instead stay anchored at the same fraction of the live box.
+            if (revision !== this.layoutRevision && !o.from) {
+                sx = a.x;
+                sy = a.y;
+                t = 0;
+                duration = (o.duration ?? clamp(0.12 + Math.sqrt(Math.hypot(target.x - sx, target.y - sy)) * 0.021, 0.14, 0.9)) / (o.ease ?? 1) / a.pace;
+            }
+            revision = this.layoutRevision;
+            const origin = o.from?.() ?? { x: sx, y: sy };
+            const dx = target.x - origin.x;
+            const dy = target.y - origin.y;
+            const distance = Math.hypot(dx, dy) || 1;
             t = Math.min(duration, t + dt * this.tempo);
             const k = t / duration;
-            // Ease in out of rest, ease out into the target. A pure easeOut
-            // starts at full speed, which is the single biggest tell.
-            const e = o.drag || k < 0.15 ? easeInOut(k) : easeOut(k);
+            // A single continuous curve: switching curves at 15% used to jump
+            // the pointer by roughly a third of its journey in one frame.
+            const e = easeInOut(k);
             const off = Math.sin(Math.PI * e) * bend;
-            const px = sx + dx * e - (dy / dist) * off;
-            const py = sy + dy * e + (dx / dist) * off;
+            const px = origin.x + dx * e - (dy / distance) * off;
+            const py = origin.y + dy * e + (dx / distance) * off;
             // Tilt eases toward the direction of travel rather than snapping
             // to this frame's delta, which otherwise jitters at high tempo.
             a.tilt += (clamp((px - a.x) * 1.4, -11, 11) - a.tilt) * 0.25;
@@ -602,14 +708,21 @@ export class SwarmEngine {
             a.y = py;
             o.onStep?.();
         }
-        a.x = tx;
-        a.y = ty;
+        const target = o.target?.() ?? { x: tx, y: ty };
+        a.x = target.x;
+        a.y = target.y;
         o.onStep?.();
     }
 
-    private *click(a: Agent): Routine {
+    private *click(a: Agent, target?: () => { x: number; y: number }): Routine {
         a.press = 1;
-        yield* this.pause(0.07);
+        let elapsed = 0;
+        while (elapsed < 0.1) {
+            if (target) Object.assign(a, target());
+            elapsed += (yield) * this.tempo;
+        }
+        if (target) Object.assign(a, target());
+        a.press = 0;
     }
 
     /**
@@ -645,7 +758,10 @@ export class SwarmEngine {
     /* ----------------------------------------------------------- flocking */
 
     private flock(a: Agent, dt: number) {
-        const target = this.pointer ?? {
+        const target = this.pointer ? {
+            x: this.pointer.x + window.scrollX,
+            y: this.pointer.y + window.scrollY,
+        } : {
             x: window.scrollX + window.innerWidth / 2,
             y: window.scrollY + window.innerHeight * 0.5,
         };
@@ -717,21 +833,21 @@ export class SwarmEngine {
 
     /** Where a drag should finish so an oversized box doesn't throw the cursor off screen. */
     private dragCorner(it: SwarmItem) {
-        const maxX = window.scrollX + window.innerWidth - 28;
-        const maxY = window.scrollY + window.innerHeight - 28;
+        const maxX = Math.max(it.x, window.scrollX + window.innerWidth - 28);
+        const maxY = Math.max(it.y, window.scrollY + window.innerHeight - 28);
         return { x: Math.min(it.x + it.w, maxX), y: Math.min(it.y + it.h, maxY) };
     }
 
     private *drawRect(a: Agent, it: SwarmItem): Routine {
         a.shape = 'cross';
-        yield* this.moveTo(a, it.x, it.y);
-        yield* this.click(a);
+        yield* this.moveTo(a, it.x, it.y, { target: () => ({ x: it.x, y: it.y }) });
+        yield* this.click(a, () => ({ x: it.x, y: it.y }));
 
         const corner = this.dragCorner(it);
         const paint = (w: number, h: number) => {
             a.overlay = {
                 box: { x: it.x, y: it.y, w, h },
-                badge: `${Math.round(w)} × ${Math.round(h)}`,
+                badge: w >= 64 ? `${Math.round(w)} × ${Math.round(h)}` : undefined,
                 accent: a.color,
             };
         };
@@ -739,41 +855,41 @@ export class SwarmEngine {
         yield* this.moveTo(a, corner.x, corner.y, {
             drag: true,
             ease: 0.8,
+            from: () => ({ x: it.x, y: it.y }),
+            target: () => this.dragCorner(it),
             onStep: () => paint(Math.max(0, a.x - it.x), Math.max(0, a.y - it.y)),
         });
 
-        // If the box was clipped by the viewport, let it finish growing on its own.
-        if (corner.x < it.x + it.w - 1 || corner.y < it.y + it.h - 1) {
-            const w0 = a.x - it.x;
-            const h0 = a.y - it.y;
-            let k = 0;
-            while (k < 1) {
-                k = Math.min(1, k + ((yield) * this.tempo) / 0.45);
-                const e = easeOut(k);
-                paint(w0 + (it.w - w0) * e, h0 + (it.h - h0) * e);
-            }
-        }
-
+        // Release commits the surface. Nothing keeps growing after the hand stops.
+        this.complete(it);
         a.shape = 'arrow';
         a.overlay = { box: { x: it.x, y: it.y, w: it.w, h: it.h }, handles: true, accent: SELECT_BLUE };
-        yield* this.pause(0.12);
-        this.complete(it);
         yield* this.pause(0.22);
     }
 
     private *drawImage(a: Agent, it: SwarmItem): Routine {
         a.shape = 'cross';
-        yield* this.moveTo(a, it.x, it.y);
-        yield* this.click(a);
+        yield* this.moveTo(a, it.x, it.y, { target: () => ({ x: it.x, y: it.y }) });
+        // Lazy images must have pixels available when the pointer paints them.
+        while (it.el instanceof HTMLImageElement && !it.el.complete) yield;
+        yield* this.click(a, () => ({ x: it.x, y: it.y }));
 
         const corner = this.dragCorner(it);
+        it.el.style.clipPath = 'inset(0 100% 100% 0)';
+        it.el.classList.add('sw-on');
         yield* this.moveTo(a, corner.x, corner.y, {
             drag: true,
             ease: 0.7,
+            from: () => ({ x: it.x, y: it.y }),
+            target: () => this.dragCorner(it),
             onStep: () => {
+                const w = clamp(a.x - it.x, 0, it.w);
+                const h = clamp(a.y - it.y, 0, it.h);
+                // The same pointer sample controls both outline and image clip.
+                it.el.style.clipPath = `inset(0px ${it.w - w}px ${it.h - h}px 0px)`;
                 a.overlay = {
-                    box: { x: it.x, y: it.y, w: Math.max(0, a.x - it.x), h: Math.max(0, a.y - it.y) },
-                    badge: `${Math.round(Math.max(0, a.x - it.x))} × ${Math.round(Math.max(0, a.y - it.y))}`,
+                    box: { x: it.x, y: it.y, w, h },
+                    badge: w >= 64 ? `${Math.round(w)} × ${Math.round(h)}` : undefined,
                     accent: a.color,
                 };
             },
@@ -781,14 +897,6 @@ export class SwarmEngine {
 
         a.shape = 'arrow';
         a.overlay = { box: { x: it.x, y: it.y, w: it.w, h: it.h }, handles: true, accent: SELECT_BLUE };
-        it.el.classList.add('sw-on');
-        // The picture sweeps in top to bottom, the way a slow image used to load.
-        let p = 0;
-        while (p < 1) {
-            p = Math.min(1, p + ((yield) * this.tempo) / 0.55);
-            it.el.style.setProperty('--sw-p', String(easeOut(p)));
-        }
-        it.el.style.setProperty('--sw-p', '1');
         this.complete(it);
         yield* this.pause(0.2);
     }
@@ -798,38 +906,49 @@ export class SwarmEngine {
         const horizontal = it.w >= it.h;
         const x2 = horizontal ? it.x + it.w : it.x;
         const y2 = horizontal ? it.y : it.y + it.h;
-        yield* this.moveTo(a, it.x, it.y);
-        yield* this.click(a);
+        yield* this.moveTo(a, it.x, it.y, { target: () => ({ x: it.x, y: it.y }) });
+        yield* this.click(a, () => ({ x: it.x, y: it.y }));
         a.overlay = { path: [{ x: it.x, y: it.y }, { x: it.x, y: it.y }], accent: a.color };
+        it.el.style.clipPath = horizontal ? 'inset(0 100% 0 0)' : 'inset(0 0 100% 0)';
         it.el.classList.add('sw-on');
         yield* this.moveTo(a, x2, y2, {
             drag: true,
             ease: 1.3,
+            from: () => ({ x: it.x, y: it.y }),
+            target: () => ({ x: horizontal ? it.x + it.w : it.x, y: horizontal ? it.y : it.y + it.h }),
             onStep: () => {
                 a.overlay = { path: [{ x: it.x, y: it.y }, { x: a.x, y: a.y }], accent: a.color };
                 const travelled = horizontal
                     ? clamp((a.x - it.x) / Math.max(it.w, 1), 0, 1)
                     : clamp((a.y - it.y) / Math.max(it.h, 1), 0, 1);
-                it.el.style.setProperty('--sw-p', String(travelled));
+                it.el.style.clipPath = horizontal
+                    ? `inset(0 ${(1 - travelled) * 100}% 0 0)`
+                    : `inset(0 0 ${(1 - travelled) * 100}% 0)`;
             },
         });
-        it.el.style.setProperty('--sw-p', '1');
-        yield* this.click(a);
+        yield* this.click(a, () => ({ x: horizontal ? it.x + it.w : it.x, y: horizontal ? it.y : it.y + it.h }));
         this.complete(it);
         a.shape = 'arrow';
     }
 
     private *popChip(a: Agent, it: SwarmItem): Routine {
-        yield* this.moveTo(a, it.x + it.w / 2, it.y + it.h / 2, { ease: 1.3 });
-        yield* this.click(a);
+        yield* this.moveTo(a, it.x + it.w / 2, it.y + it.h / 2, {
+            ease: 1.3,
+            target: () => ({ x: it.x + it.w / 2, y: it.y + it.h / 2 }),
+        });
+        yield* this.click(a, () => ({ x: it.x + it.w / 2, y: it.y + it.h / 2 }));
         this.complete(it);
         yield* this.pause(0.1);
     }
 
     private *typeText(a: Agent, it: SwarmItem): Routine {
         const guide = this.guides.find((g) => Math.abs(g.at - it.x) < 1.5);
+        a.shape = 'arrow';
+        yield* this.moveTo(a, it.x, it.y, { target: () => ({ x: it.x, y: it.y }) });
+        a.shape = 'cross';
+        yield* this.click(a, () => ({ x: it.x, y: it.y }));
 
-        // Pull the ruler guide out first, then snap the text box onto it.
+        // Show alignment feedback only after this agent reaches the text frame.
         if (guide && !guide.shown) {
             guide.shown = true;
             guide.shownAt = this.time;
@@ -837,15 +956,14 @@ export class SwarmEngine {
             guide.flash = 1;
         }
 
-        a.shape = 'ibeam';
-        yield* this.moveTo(a, it.x, it.y);
-        yield* this.click(a);
         if (guide) guide.flash = 1;
 
         const corner = this.dragCorner(it);
         yield* this.moveTo(a, corner.x, Math.min(it.y + it.h, corner.y), {
             drag: true,
             ease: 1.1,
+            from: () => ({ x: it.x, y: it.y }),
+            target: () => this.dragCorner(it),
             onStep: () => {
                 a.overlay = {
                     box: { x: it.x, y: it.y, w: Math.max(0, a.x - it.x), h: Math.max(0, a.y - it.y) },
@@ -855,40 +973,38 @@ export class SwarmEngine {
         });
 
         it.el.classList.add('sw-on');
-        const spans = it.spans;
-        const total = spans.length || 1;
-        // Longer copy types faster per unit, or a paragraph would outstay its welcome.
-        const perUnit = clamp(0.5 / Math.sqrt(total), 0.012, 0.085);
+        for (let index = 0; index < it.spans.length; index++) {
+            const span = it.spans[index];
+            const rect = () => it.spanRects[index];
+            const start = () => ({ x: rect().x, y: rect().y + rect().h / 2 });
+            const end = () => ({ x: rect().x + rect().w, y: rect().y + rect().h / 2 });
 
-        let shown = 0;
-        let acc = 0;
-        let dtLast = 1 / 60;
-        while (shown < total) {
-            dtLast = yield;
-            acc += dtLast * this.tempo;
-            while (acc >= perUnit && shown < total) {
-                acc -= perUnit;
-                spans[shown]?.classList.add('on');
-                shown++;
+            // Return to the start of the line BEFORE typing. This also handles
+            // a wrapped heading; it never types while travelling back across it.
+            if (index === 0 || Math.abs(a.y - start().y) > rect().h / 2) {
+                a.shape = 'arrow';
+                a.overlay = { box: { x: it.x, y: it.y, w: it.w, h: it.h }, accent: a.color };
+                yield* this.moveTo(a, start().x, start().y, { target: start });
             }
-            const cur = spans[Math.max(0, shown - 1)];
-            if (cur) {
-                const r = cur.getBoundingClientRect();
-                const cx = r.right + window.scrollX;
-                const cy = r.top + window.scrollY;
-                // Glide to the caret instead of snapping to it. Assigning the
-                // position directly teleports the I-beam one word at a time,
-                // which is the jerkiest thing in the whole build.
-                const k = Math.min(1, dtLast * 26);
-                a.x += (cx - a.x) * k;
-                a.y += (cy + r.height * 0.5 - a.y) * k;
-                a.tilt += (clamp((cx - a.x) * 0.5, -7, 7) - a.tilt) * 0.2;
-                a.overlay = {
-                    box: { x: it.x, y: it.y, w: it.w, h: it.h },
-                    caret: { x: cx, y: cy, h: r.height },
-                    accent: a.color,
-                };
-            }
+
+            yield* this.moveTo(a, end().x, end().y, {
+                drag: true,
+                duration: clamp((span.textContent?.length ?? 1) * 0.045, 0.045, 0.18),
+                from: start,
+                target: end,
+                onStep: () => {
+                    a.shape = 'ibeam';
+                    a.tilt = 0;
+                    a.overlay = {
+                        box: { x: it.x, y: it.y, w: it.w, h: it.h },
+                        caret: { x: a.x, y: a.y - rect().h / 2, h: rect().h },
+                        accent: a.color,
+                    };
+                },
+            });
+            // The arriving pointer, caret, and newly visible unit share a frame.
+            span.classList.add('on');
+            yield;
         }
 
         a.shape = 'arrow';
@@ -904,39 +1020,44 @@ export class SwarmEngine {
     private *duplicate(a: Agent, it: SwarmItem): Routine {
         const master = it.master!;
         a.shape = 'arrow';
-        yield* this.moveTo(a, master.x + master.w / 2, master.y + master.h / 2);
-        yield* this.click(a);
+        yield* this.moveTo(a, master.x + master.w / 2, master.y + master.h / 2, {
+            target: () => ({ x: master.x + master.w / 2, y: master.y + master.h / 2 }),
+        });
+        yield* this.click(a, () => ({ x: master.x + master.w / 2, y: master.y + master.h / 2 }));
         a.overlay = { box: { x: master.x, y: master.y, w: master.w, h: master.h }, handles: true, accent: SELECT_BLUE };
         yield* this.pause(0.12);
 
         a.shape = 'dup';
-        const gapX = it.x - (master.x + master.w);
-        const gapY = it.y - (master.y + master.h);
-        const horizontal = Math.abs(it.x - master.x) > Math.abs(it.y - master.y);
-
         yield* this.moveTo(a, it.x + it.w / 2, it.y + it.h / 2, {
             drag: true,
             ease: 0.85,
+            from: () => ({ x: master.x + master.w / 2, y: master.y + master.h / 2 }),
+            target: () => ({ x: it.x + it.w / 2, y: it.y + it.h / 2 }),
             onStep: () => {
-                const ox = a.x - (master.x + master.w / 2);
-                const oy = a.y - (master.y + master.h / 2);
+                const x = a.x - master.w / 2;
+                const y = a.y - master.h / 2;
+                const horizontal = Math.abs(it.x - master.x) > Math.abs(it.y - master.y);
+                const forward = horizontal ? x >= master.x : y >= master.y;
+                const gap = horizontal
+                    ? Math.max(0, forward ? x - master.x - master.w : master.x - x - master.w)
+                    : Math.max(0, forward ? y - master.y - master.h : master.y - y - master.h);
                 a.overlay = {
-                    box: { x: master.x + ox, y: master.y + oy, w: master.w, h: master.h },
+                    box: { x, y, w: master.w, h: master.h },
                     accent: MEASURE_RED,
                     measure: horizontal
                         ? {
-                              x: master.x + master.w,
+                              x: forward ? master.x + master.w : x + master.w,
                               y: master.y + master.h / 2,
-                              w: Math.max(0, ox - master.w / 2),
+                              w: gap,
                               h: 0,
-                              text: String(Math.max(0, Math.round(gapX))),
+                              text: String(Math.round(gap)),
                           }
                         : {
                               x: master.x + master.w / 2,
-                              y: master.y + master.h,
+                              y: forward ? master.y + master.h : y + master.h,
                               w: 0,
-                              h: Math.max(0, oy - master.h / 2),
-                              text: String(Math.max(0, Math.round(gapY))),
+                              h: gap,
+                              text: String(Math.round(gap)),
                           },
                 };
             },
@@ -974,6 +1095,7 @@ export class SwarmEngine {
             }
             const [hx, hy] = HOTSPOT[a.shape];
             const scale = 1 - a.press * 0.16;
+            el.style.transformOrigin = `${hx}px ${hy}px`;
             el.style.transform =
                 `translate3d(${(a.x - ox - hx).toFixed(2)}px,${(a.y - oy - hy).toFixed(2)}px,0) ` +
                 `rotate(${a.tilt.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
@@ -1046,12 +1168,12 @@ export class SwarmEngine {
             if (!o) continue;
             if (o.badge && o.box) {
                 badges.push(
-                    `<i style="transform:translate3d(${(o.box.x - ox + o.box.w / 2).toFixed(1)}px,${(o.box.y - oy + o.box.h + 8).toFixed(1)}px,0);background:${o.accent || a.color}">${o.badge}</i>`,
+                    `<i style="transform:translate3d(${(o.box.x - ox + o.box.w / 2).toFixed(1)}px,${(o.box.y - oy + o.box.h + 8).toFixed(1)}px,0) translateX(-50%);background:${o.accent || a.color}">${o.badge}</i>`,
                 );
             }
             if (o.measure) {
                 badges.push(
-                    `<i class="sw-measure" style="transform:translate3d(${(o.measure.x - ox + o.measure.w / 2).toFixed(1)}px,${(o.measure.y - oy + o.measure.h / 2).toFixed(1)}px,0)">${o.measure.text}</i>`,
+                    `<i class="sw-measure" style="transform:translate3d(${(o.measure.x - ox + o.measure.w / 2).toFixed(1)}px,${(o.measure.y - oy + o.measure.h / 2).toFixed(1)}px,0) translateX(-50%)">${o.measure.text}</i>`,
                 );
             }
         }

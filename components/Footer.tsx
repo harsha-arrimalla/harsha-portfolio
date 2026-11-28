@@ -7,14 +7,16 @@ import { SITE } from '@/lib/site';
 
 export default function Footer() {
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   async function copyEmail() {
     try {
       await navigator.clipboard.writeText(SITE.email);
+      setCopyFailed(false);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
-      /* clipboard blocked — the address is visible above */
+      setCopyFailed(true);
     }
   }
 
@@ -28,13 +30,12 @@ export default function Footer() {
 
         <h2 className="hx-footer-type">
           <span className="hx-line">
-            <span>Let’s build</span>
+            <span>Let’s talk about</span>
           </span>
           <span className="hx-line">
             <span>
-              something{' '}
               <a href={`mailto:${SITE.email}`} data-cursor="Email me">
-                real
+                your team.
               </a>
             </span>
           </span>
@@ -42,7 +43,7 @@ export default function Footer() {
 
         <div className="hx-actions" style={{ marginTop: 'clamp(28px, 4vw, 48px)' }}>
           <a href={`mailto:${SITE.email}`} className="hx-btn hx-btn-fill">
-            {SITE.email}
+            Email Harsha
           </a>
           <button type="button" className="hx-btn" onClick={copyEmail}>
             {copied ? 'Copied' : 'Copy address'}
@@ -51,22 +52,23 @@ export default function Footer() {
             Résumé
           </a>
         </div>
+        {copyFailed && <p role="status" className="hx-body">Copy was unavailable. Select the address below or use Email Harsha.</p>}
 
         <div className="hx-footer-grid">
           <div className="hx-footer-col">
-            <span className="hx-mono">Case studies</span>
-            {CASE_STUDIES.slice(0, 4).map((cs) => (
+            <span className="hx-mono">Shipped work</span>
+            {['aarna', 'miraee', 'mondee'].flatMap((slug) => CASE_STUDIES.filter((cs) => cs.slug === slug)).map((cs) => (
               <Link key={cs.slug} href={`/projects/${cs.slug}`}>
-                {cs.index} — {cs.title}
+                {cs.title}
               </Link>
             ))}
           </div>
 
           <div className="hx-footer-col">
-            <span className="hx-mono">&nbsp;</span>
-            {CASE_STUDIES.slice(4).map((cs) => (
+            <span className="hx-mono">Built & explored</span>
+            {CASE_STUDIES.filter((cs) => ['hita', 'equora', 'pranik', 'qualifyze'].includes(cs.slug)).map((cs) => (
               <Link key={cs.slug} href={`/projects/${cs.slug}`}>
-                {cs.index} — {cs.title}
+                {cs.title}
               </Link>
             ))}
           </div>

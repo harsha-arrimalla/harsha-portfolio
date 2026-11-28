@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { NAV, SITE } from '@/lib/site';
+import { containDialogFocus } from '@/lib/dialog';
 
 function ThemeToggle() {
   const [theme, setTheme] = useState<'light' | 'dark'>('dark');
@@ -68,6 +69,8 @@ export default function Header() {
   const [open, setOpen] = useState(false);
   const [solid, setSolid] = useState(false);
   const [hidden, setHidden] = useState(false);
+  const drawerRef = useRef<HTMLDialogElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     let last = window.scrollY;
@@ -87,8 +90,21 @@ export default function Header() {
   }, [pathname]);
 
   useEffect(() => {
-    document.body.dataset.locked = open ? 'true' : '';
-    if (!open) delete document.body.dataset.locked;
+    if (!open || !drawerRef.current) return;
+    const dialog = drawerRef.current;
+    const menu = menuRef.current;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    dialog.showModal();
+    const wide = window.matchMedia('(min-width: 1101px)');
+    const closeOnDesktop = () => { if (wide.matches) setOpen(false); };
+    wide.addEventListener('change', closeOnDesktop);
+    return () => {
+      wide.removeEventListener('change', closeOnDesktop);
+      dialog.close();
+      document.body.style.overflow = previousOverflow;
+      menu?.focus({ preventScroll: true });
+    };
   }, [open]);
 
   return (
@@ -117,7 +133,10 @@ export default function Header() {
             <button
               type="button"
               className="hx-menu-btn"
+              ref={menuRef}
               aria-expanded={open}
+              aria-controls="mobile-navigation"
+              aria-haspopup="dialog"
               onClick={() => setOpen((v) => !v)}
             >
               {open ? 'Close' : 'Menu'}
@@ -126,15 +145,16 @@ export default function Header() {
         </div>
       </header>
 
-      {open && (
-        <div className="hx-drawer">
+      <dialog id="mobile-navigation" ref={drawerRef} className="hx-drawer" aria-label="Navigation" onKeyDown={containDialogFocus} onCancel={() => setOpen(false)} onClose={() => setOpen(false)} data-lenis-prevent>
+        <button type="button" className="hx-btn hx-drawer-close" autoFocus onClick={() => setOpen(false)}>Close menu</button>
+        <nav aria-label="Mobile navigation">
           {NAV.map((item) => (
             <Link key={item.href} href={item.href} onClick={() => setOpen(false)}>
               {item.label}
             </Link>
           ))}
-        </div>
-      )}
+        </nav>
+      </dialog>
     </>
   );
 }

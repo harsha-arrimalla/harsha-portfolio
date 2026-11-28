@@ -15,8 +15,10 @@ export interface DecisionItem {
   decision: string;
   tradeoff: string;
   impact: string;
-  image: string;
+  image?: string;
   alt: string;
+  workflow?: string[];
+  evidenceNote?: string;
 }
 
 export interface ExplorationItem {
@@ -50,6 +52,13 @@ export interface CaseStudyData {
   tagline: string;
   thesis: string;
   summary: string;
+  card?: { title: string; outcome: string; imageCaption: string; image?: string };
+  overview?: {
+    problem: string;
+    contribution: string;
+    evidence: string;
+    limits: string;
+  };
   confidentialityNote?: string;
   downloadPdf?: { label: string; href: string };
   facts: {
@@ -143,23 +152,33 @@ export const CASE_STUDIES: CaseStudyData[] = [
     surfaceTint: 'rgba(59, 91, 255, 0.12)',
     logo: '/images/projects/miraee_logo.png',
     heroImage: '/images/projects/miraee/flow/03-workspace-flights.png',
-    tagline: 'An enterprise AI travel workspace where search, policy governance, approval, and recovery happen inside one accountable conversation.',
-    thesis: 'Business travel wasn’t a booking speed problem—it was a decision legibility and accountability problem.',
+    tagline: 'Corporate travel search, policy explanations, and approvals in one workspace.',
+    thesis: 'Help travelers understand the fare, the policy, and what happens if a booking fails.',
     summary:
-      'Miraee sits between traveler intent and corporate governance. As the sole product designer on the AI booking pod, I architected the conversational workspace, price-anchoring system, inline policy rationale, and multi-actor recovery flows from 0→1 to General Availability.',
+      'I designed Miraee’s booking workspace with product managers and engineers, from early discovery through general availability. My scope covered fare comparison, policy exceptions, trip approval, and recovery when a supplier or payment step failed.',
+    card: {
+      title: 'Making corporate booking decisions easier to understand—and recover from.',
+      outcome: 'Live with six enterprise clients in the first quarter after general availability.',
+      imageCaption: 'Recreated trip workspace showing flight selections and a running total.',
+    },
+    overview: {
+      problem: 'Travelers discovered policy limits too late. Managers reconstructed trips from separate emails, and silent booking failures left people unsure whether their money was safe.',
+      contribution: 'I was the product designer on the AI booking pod, working with two PMs, six full-stack engineers, and two AI/ML engineers. I designed the conversation, comparison workspace, policy explanations, and recovery states; implementation depended on shared booking and payment state.',
+      evidence: 'Discovery combined approximately 12 support calls, four travel-admin interviews, and roughly 200 failure tickets. Pilot feedback shaped the interaction; six organizations were onboarded into production after GA.',
+      limits: 'Production rollout, moderated usability findings, and pilot incidents are different kinds of evidence. The study labels them separately. Screens are recreated; client revenue and conversion telemetry are not shared.',
+    },
     confidentialityNote:
       'Shipped enterprise product. Screens are recreated for portfolio inspection; proprietary client telemetry and NDA-restricted revenue figures are omitted.',
     facts: {
-      role: 'Senior Product Designer (Sole Designer, AI Pod)',
+      role: 'Senior Product Designer · AI booking pod',
       scope: 'Enterprise Travel · Conversational Web & Mobile · 0→GA',
       timeline: '7 Months · Shipped to Production',
       team: '2 PMs · 6 Full-Stack Engineers · 2 AI/ML Engineers',
     },
     headlineMetrics: [
       { value: '6', label: 'Enterprise Clients Live', detail: 'Onboarded into production within Q1 of General Availability' },
-      { value: '100%', label: 'Policy Recall in UAT', detail: '5/5 moderated test participants noticed inline fare-policy badges' },
-      { value: '−40%', label: 'Unparseable Prompts', detail: 'Eliminated ambiguous AI turns via contextual structured quick-replies' },
-      { value: '0', label: 'Silent Failure States', detail: 'Every block, exception, and retry exposes human & agent state' },
+      { value: '5/5', label: 'Policy Badges Noticed', detail: 'Moderated usability retest; a five-person sample, not a production recall rate' },
+      { value: '0', label: 'Duplicate Holds in Pilot UAT', detail: 'No refresh-induced duplicate holds reported in subsequent pilot UAT, after 14 early-beta incidents; exposure was not normalized' },
     ],
     context: {
       kicker: 'Context & Stakes',
@@ -224,7 +243,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
           lane: '02 · Policy & Exception Layer',
           subtitle: 'Transparent governance engine',
           nodes: [
-            { title: 'Inline Compliance Pill', detail: 'Attached directly to fare price so status is never missed', badge: '100% Recall' },
+             { title: 'Inline Compliance Pill', detail: 'Attached directly to the fare price', badge: '5/5 in retest' },
             { title: 'Exception Rationale Composer', detail: 'Captures cost delta + traveler justification for out-of-policy picks' },
           ],
         },
@@ -257,7 +276,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
         title: 'Contextual Intent Intake',
         phase: 'Intake',
         caption: 'Structured prompt chips establish trip purpose, dates, and policy tier without typing.',
-        annotation: 'Replaced open-ended chat blanks with contextual quick-replies, cutting unparseable LLM turns by 40%.',
+        annotation: 'Contextual quick-replies collect the policy parameters that were missing from early open-ended prompts. A comparable post-change rate is not reported here.',
         image: '/images/projects/miraee/flow/01-chat-intent.png',
       },
       {
@@ -270,10 +289,10 @@ export const CASE_STUDIES: CaseStudyData[] = [
       },
       {
         step: '03',
-        title: 'Synchronized Flight Workspace',
+        title: 'Trip Workspace & Flight Selection',
         phase: 'Comparison',
-        caption: 'Dual-pane workspace pairs conversational refinement with dense schedule & fare inspection.',
-        annotation: 'Keeps the chat thread clean while giving power travelers full filtering and leg-by-leg comparison.',
+        caption: 'The trip workspace groups flight options with a selected-item count and estimated total.',
+        annotation: 'This recreated mobile screen shows the flight-selection part of the trip workspace. The running total remains visible before proceeding to booking.',
         image: '/images/projects/miraee/flow/03-workspace-flights.png',
       },
       {
@@ -342,17 +361,17 @@ export const CASE_STUDIES: CaseStudyData[] = [
       },
       {
         step: '12',
-        title: 'Adaptive Daylight Workspace Theme',
-        phase: 'Design System',
-        caption: 'Full semantic token parity across dark and high-contrast daylight enterprise environments.',
-        annotation: 'Built on a shared token architecture for WCAG AA legibility in bright office or mobile settings.',
+        title: 'Payment Method Entry',
+        phase: 'Payment',
+        caption: 'Card and billing details collected in a focused payment-method sheet.',
+        annotation: 'Shown as an example of a supporting payment surface, not as a dark/light theme comparison.',
         image: '/images/projects/miraee/flow/12-light-theme.png',
       },
     ],
     decisions: [
       {
         number: '01',
-        title: 'Use a "Price to Beat" anchor instead of a dense comparison matrix',
+        title: 'Give every fare a clear reference point',
         tag: 'Decision Framing',
         evidence:
           'Support logs showed travelers repeatedly asking "Is this fare okay?" while 3 of 4 travel admins admitted taking manual screenshots of competing flights to reassure managers.',
@@ -360,13 +379,13 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Placed a single dynamic "Price to Beat" benchmark at the top of the search conversation so every flight card is evaluated against one clear reference point.',
         tradeoff:
           'Sacrificed multi-column spreadsheet density in the primary chat view, delegating deep leg comparisons to the expandable workspace drawer.',
-        impact: 'Reduced time-to-selection and gave approvers an instant baseline for evaluating fare exceptions.',
+        impact: 'Gave travelers and approvers a shared reference for fare exceptions. A measured change in selection time is not included in the available evidence.',
         image: '/images/projects/miraee/flow/02-flight-search-card.png',
         alt: 'Miraee flight option showing a price benchmark',
       },
       {
         number: '02',
-        title: 'Make the entire trip—not individual tickets—the unit of approval',
+        title: 'Approve a trip, rather than reconstructing separate tickets',
         tag: 'Information Architecture',
         evidence:
           'Travel admins described reconstructing a single business trip from three separate confirmation emails (air, hotel, ground) before they could approve the budget.',
@@ -374,13 +393,13 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Designed one expandable Trip Summary card that binds flight, hotel, car, and add-ons together, with per-item policy badges and total trip cost delta.',
         tradeoff:
           'Expanding line items inline adds vertical height, but keeps the entire financial commitment and confirm action within a single viewport.',
-        impact: 'Unified the traveler checkout view and the manager approval packet into a single component grammar.',
+        impact: 'Traveler review and manager approval used the same trip summary, including line items and policy status.',
         image: '/images/projects/miraee/flow/09-booking-summary.png',
         alt: 'Miraee booking summary with trip items',
       },
       {
         number: '03',
-        title: 'Treat policy explanation as a trust feature, not an error toast',
+        title: 'Explain a policy exception at the point of choice',
         tag: 'Governance UX',
         evidence:
           'Two beta users abandoned bookings immediately after receiving an unexplained policy rejection because they thought the system was broken or punitive.',
@@ -388,13 +407,13 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Exception states explicitly display the triggered rule, the exact dollar difference from policy, and structured reason chips that travel directly to the approver.',
         tradeoff:
           'Adds deliberate friction and vertical copy to exception paths while keeping compliant happy paths ultra-compact.',
-        impact: 'Zero unexplained blocks; travelers understood how to resolve or justify exceptions without opening support tickets.',
+        impact: 'The designed exception path shows the rule, cost difference, and next action. Support-ticket reduction was not measured in this case study.',
         image: '/images/projects/miraee/flow/05-reason-for-selection.png',
         alt: 'Miraee screen explaining the reason for a selected option',
       },
       {
         number: '04',
-        title: 'Decouple human financial status from the AI agent retry log',
+        title: 'Separate payment status from background retries',
         tag: 'Resilience & Recovery',
         evidence:
           'An early silent failure state prompted beta users to refresh the page mid-booking, producing 14 duplicate credit-card hold incidents in week one.',
@@ -402,33 +421,11 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Split recovery into two distinct layers: a plain-language banner stating what is paid, held, or safe, and a collapsible activity stream showing what the AI agent is retrying.',
         tradeoff:
           'Maintaining two status surfaces required tighter state synchronization with backend webhooks, but prevented the chat from reading like a raw server log.',
-        impact: 'Eliminated refresh-induced duplicate holds during subsequent pilot UAT.',
+        impact: 'No refresh-induced duplicate holds were reported during subsequent pilot UAT. This is a pilot observation, not a production incident-rate comparison.',
         image: '/images/projects/miraee/flow/11-cancellation-failed.png',
         alt: 'Miraee cancellation and failure state',
       },
     ],
-    explorations: {
-      headline: 'Theme & Surface Adaptation across Enterprise Contexts',
-      subtitle: 'Miraee was engineered with semantic surface tokens so travel admins in bright office environments and road warriors on mobile share identical hierarchy.',
-      items: [
-        {
-          version: 'Dark Mode',
-          label: 'Obsidian Command Workspace',
-          status: 'Shipped',
-          summary: 'High-contrast dark surface optimized for long-session AI chat and multi-panel comparison.',
-          whyItMatters: 'Reduces glare on mobile and makes semantic policy badges (emerald, amber, coral) pop immediately.',
-          image: '/images/projects/miraee/flow/03-workspace-flights.png',
-        },
-        {
-          version: 'Light Mode',
-          label: 'Daylight Enterprise Surface',
-          status: 'Shipped',
-          summary: 'Warm editorial paper surface tailored for finance/admin reviewers working alongside spreadsheets.',
-          whyItMatters: 'Preserves 1:1 token hierarchy and badge contrast ratios under WCAG AA guidelines.',
-          image: '/images/projects/miraee/flow/12-light-theme.png',
-        },
-      ],
-    },
     validation: {
       headline: 'Validated across messy real-world exceptions before General Availability.',
       steps: [
@@ -436,11 +433,11 @@ export const CASE_STUDIES: CaseStudyData[] = [
           number: '01',
           title: 'Eliminate Unparseable Intent Turns',
           detail:
-            'Internal logs revealed ~40% of early open-ended text prompts lacked required policy parameters. Introducing contextual quick-reply chips made intent immediately parseable.',
+             'Internal logs indicated that approximately 40% of early open-ended prompts lacked required policy parameters. Contextual chips were introduced to collect those inputs. This baseline alone does not establish a 40% reduction.',
         },
         {
           number: '02',
-          title: 'Eye-Tracking & Policy Badge Placement',
+          title: 'Moderated Policy-Badge Retest',
           detail:
             'In 5 moderated usability sessions, participants missed the policy badge when placed in the card header. Moving it inline with the price produced 5/5 recall on retest.',
         },
@@ -453,8 +450,8 @@ export const CASE_STUDIES: CaseStudyData[] = [
       ],
     },
     outcomes: {
-      headline: 'Shipped to production as a coherent enterprise decision system.',
-      caption: 'Internal conversion and GMV figures remain under client NDA; the verified outcomes reflect production rollout and system architecture.',
+      headline: 'Production rollout, with pilot findings kept in context.',
+      caption: 'Client conversion and revenue figures are confidential. The following results distinguish production adoption from small-sample testing.',
       cards: [
         {
           metric: '6',
@@ -462,14 +459,14 @@ export const CASE_STUDIES: CaseStudyData[] = [
           detail: 'Deployed across six corporate customer organizations in the first quarter following GA.',
         },
         {
-          metric: '1',
-          title: 'Unified Component Grammar',
-          detail: 'Single card, policy badge, and summary architecture spanning flights, stays, ground, and approvals.',
+          metric: '5/5',
+          title: 'Participants Noticed the Badge',
+          detail: 'In a moderated retest after moving the badge beside the price. This small sample is evidence for placement, not a population-level recall claim.',
         },
         {
           metric: '0',
-          title: 'Silent Policy or Hold States',
-          detail: 'Every block, exception, and booking failure carries explicit human-readable reasoning.',
+          title: 'Duplicate Holds Reported in Pilot UAT',
+          detail: 'Following 14 refresh-related incidents in early beta. The phases had different exposure, so this is not a normalized incident-rate comparison.',
         },
       ],
     },
@@ -492,10 +489,22 @@ export const CASE_STUDIES: CaseStudyData[] = [
     surfaceTint: 'rgba(255, 84, 53, 0.12)',
     logo: '/images/projects/aarna_logo.png',
     heroImage: '/images/projects/aarna/flow/04-trip-plan.png',
-    tagline: 'An AI travel marketplace powered by Abhee—turning unstructured creator expertise into bookable supply and fuzzy traveler moods into owned itineraries.',
-    thesis: 'Rigid 14-field forms were failing supply creators; disconnected search grids were failing travelers.',
+    tagline: 'A travel marketplace connecting creator listings with traveler discovery and planning.',
+    thesis: 'Help creators publish a listing without making them start with a blank form.',
     summary:
-      'Aarna is a two-sided travel marketplace. As Lead Product Designer, I led the end-to-end experience across both marketplace sides: designing Abhee’s OCR-assisted conversational listing flow for creators and a mood-scoped discovery, side-by-side comparison, and unified itinerary builder for travelers.',
+      'I worked across creator onboarding and traveler discovery in a two-designer team. The central change was a listing flow that could draft from a brochure, guide a creator through missing information, and switch to a form for precise corrections.',
+    card: {
+      title: 'Helping travel creators turn existing brochures into published listings.',
+      outcome: 'Monthly listings: ~350 → ~1,100. Creator step-two abandonment: 62% → 37% after launch.',
+      imageCaption: 'Traveler discovery screen shown here. The creator workflow and its evidence are explained in the case study.',
+      image: '/images/projects/aarna/flow/02-discover.jpg',
+    },
+    overview: {
+      problem: 'Creators already had trip details in brochures and PDFs, but the marketplace required a 14-field form. Conversational drafting helped them get started; correcting a single price still needed a more direct interaction.',
+      contribution: 'As lead product designer in a two-designer team, I worked on creator intake and traveler discovery with four full-stack and AI engineers. The key interaction combined OCR prefill, guided drafting, and direct field editing.',
+      evidence: 'Six creator interviews, a day shadowing moderation, and an eight-creator pilot informed the design. GA4 pre/post windows tracked step-two abandonment; marketplace analytics tracked published listings and cumulative signups.',
+      limits: 'The public screenshots cover the traveler experience, not the creator intake behind the primary outcome. The creator sequence below is a workflow summary. Pre/post results show change after launch; they do not isolate design from other growth factors.',
+    },
     facts: {
       role: 'Lead Product Designer (1 of 2 Designers)',
       scope: 'Two-Sided Marketplace · Creator Intake to Traveler Booking',
@@ -503,10 +512,9 @@ export const CASE_STUDIES: CaseStudyData[] = [
       team: '2 Product Designers · 4 Full-Stack & AI Engineers',
     },
     headlineMetrics: [
-      { value: '3×', label: 'Monthly Listing Volume', detail: 'Grew supply from ~350 to ~1,100 published listings/month post-launch' },
-      { value: '−40%', label: 'Creator Funnel Drop-Off', detail: 'Cut step-two abandonment from 62% down to 37% in GA4' },
+      { value: '350 → 1,100', label: 'Monthly Published Listings', detail: 'Approximate monthly volume before and after launch; post-launch observation within 90 days' },
+      { value: '62% → 37%', label: 'Step-Two Abandonment', detail: 'GA4 pre/post windows: 25 percentage points lower, approximately 40% relative reduction' },
       { value: '10.4K', label: 'Cumulative Signups', detail: 'Reached 10,400+ verified marketplace users within 6 months' },
-      { value: '1.8s', label: 'Median Discovery Response', detail: 'Chosen over a 6.5s avatar experiment that cost 9× per session' },
     ],
     context: {
       kicker: 'Marketplace Framing',
@@ -516,7 +524,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
       beforeState: {
         title: 'Before: Form & Grid Bottlenecks',
         points: [
-          '14-field creator onboarding form lost 48% of sessions at the media and itinerary upload step.',
+          'Creators struggled with media and itinerary formatting in the 14-field onboarding form.',
           'Manual moderator review had a 3-day backlog due to inconsistent creator text and PDF uploads.',
           'Travelers had to open 8+ tabs to compare destinations, flights, stays, and local cabs.',
           'Chat-only recommendations buried critical trade-offs (budget, weather, match score) inside long text scrolls.',
@@ -543,12 +551,11 @@ export const CASE_STUDIES: CaseStudyData[] = [
         'We combined GA4 funnel analysis with creator interviews, a full day shadowing marketplace moderators, and a 2-week live pilot with 8 supply creators.',
       metrics: [
         { number: '14', label: 'Legacy Form Fields', detail: 'Required upfront before a creator could preview their listing card.' },
-        { number: '48%', label: 'Drop-Off at Media Step', detail: 'Nearly half of supply sessions died formatting photos and day-by-day text.' },
         { number: '6', label: 'Creator Depth Interviews', detail: 'Plus 1 full day shadowing a moderator triaging raw PDFs and WhatsApp notes.' },
         { number: '8', label: 'Pilot Creators Tested', detail: 'Two-week live pilot that surfaced the need for an inline form escape hatch.' },
       ],
       keyInsight:
-        'Pilot breakthrough: 3 of 8 pilot creators loved conversational drafting for the first 80%, but hated re-prompting the AI just to fix a single price or typo. Adding a one-tap "Edit as Form" toggle solved it immediately.',
+        'Three of eight pilot creators found conversational drafting useful but struggled to correct a single price or typo through more prompts. That led to the "Edit as Form" option.',
     },
     architecture: {
       headline: 'One Conversational Grammar, Two Marketplace Sides',
@@ -694,18 +701,19 @@ export const CASE_STUDIES: CaseStudyData[] = [
         title: 'Conversation to create, a structured form to correct',
         tag: 'Supply UX',
         evidence:
-          '48% of creators abandoned the legacy 14-field form at media upload, yet 3 of 8 pilot creators frustratedly re-ran chat prompts just to edit a single price field.',
+          'The 14-field form required creators to reformat existing trip materials. In the pilot, three of eight creators struggled to make a small correction through repeated chat prompts.',
         decision:
           'Combined OCR brochure prefill + guided conversational prompts for initial drafting with a persistent "Edit as Form" toggle for surgical field edits.',
         tradeoff:
           'Required bidirectional state sync between the chat transcript and form schema, increasing frontend state complexity.',
-        impact: 'Cut step-two abandonment by 40% (62% → 37%) and tripled monthly published listings (350 → 1,100).',
-        image: '/images/projects/aarna/flow/03-abhee-chat.png',
-        alt: 'Abhee conversational assistant interface',
+        impact: 'After launch, step-two abandonment changed from 62% to 37%, and monthly published listings from approximately 350 to 1,100. These are pre/post observations, not an isolated experiment.',
+        alt: 'Creator listing workflow summary',
+        workflow: ['Upload a brochure or PDF', 'Review the extracted listing draft', 'Fill gaps through guided conversation', 'Switch to Edit as Form for precise corrections', 'Review and submit for moderation'],
+        evidenceNote: 'Workflow summary based on the project description. Creator-interface screenshots are not included in the public portfolio.',
       },
       {
         number: '02',
-        title: 'Kill the 3D avatar on Discover to protect latency and unit economics',
+        title: 'Choose faster discovery over the persistent avatar',
         tag: 'Product Strategy',
         evidence:
           'Our v3 animated avatar exploration was charismatic in demos, but telemetry showed median latency of 6.5s vs. 1.8s for text—at roughly 9× the compute cost per session.',
@@ -713,13 +721,13 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Killed the persistent avatar on the high-traffic Discover feed and shipped a fast mood-scoped visual feed with lightweight proactive text nudges.',
         tradeoff:
           'Gave up a flashy visual gimmick on the landing screen to guarantee sub-2-second responsiveness during discovery.',
-        impact: 'Preserved unit economics at scale as traffic grew past 10,400+ signups.',
+        impact: 'Selected the lower-latency, lower-cost text-and-card approach for Discover. The benchmark measured 1.8s median response versus 6.5s for the avatar, at roughly one ninth of its session compute cost.',
         image: '/images/projects/aarna/flow/02-discover.jpg',
         alt: 'Aarna shipped mood-first discovery feed',
       },
       {
         number: '03',
-        title: 'Elevate comparison out of chat into a dedicated decision matrix',
+        title: 'Put comparisons beside each other, not across chat messages',
         tag: 'Demand UX',
         evidence:
           'Travelers struggled to weigh 3 destinations or 2 itinerary variants when details were buried across 20 scrolling chat messages.',
@@ -727,7 +735,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Created dedicated Destination Comparison and Plan Comparison views that align match score, mood, budget, and pacing side by side.',
         tradeoff:
           'Added two bespoke comparison templates to build and maintain alongside the conversational flow.',
-        impact: 'Turned passive inspiration browsing into high-conviction itinerary selection.',
+        impact: 'Made the compared attributes visible together. Traveler conversion impact was not measured at launch; comparison telemetry is a stated follow-up.',
         image: '/images/projects/aarna/flow/08-destination-comparison.png',
         alt: 'Aarna side-by-side destination comparison',
       },
@@ -794,18 +802,18 @@ export const CASE_STUDIES: CaseStudyData[] = [
       ],
     },
     outcomes: {
-      headline: 'The launch unlocked supply velocity, creator completion, and traveler growth.',
-      caption: 'All metrics verified via internal marketplace analytics and GA4 funnels over 3-month and 6-month post-launch windows.',
+      headline: 'More listings published, with fewer creators leaving at step two.',
+      caption: 'Reported from marketplace analytics and GA4. Funnel comparisons use matched 90-day pre/post windows; cumulative signups use a six-month window. These measures do not establish causation on their own.',
       cards: [
         {
-          metric: '3×',
+          metric: '~350 → ~1,100',
           title: 'Monthly Listing Volume',
           detail: 'Increased from ~350 to ~1,100 published listings per month within 90 days post-launch.',
         },
         {
-          metric: '−40%',
+          metric: '62% → 37%',
           title: 'Step-Two Creator Abandonment',
-          detail: 'Reduced onboarding drop-off from 62% to 37% in GA4 across identical 3-month windows.',
+          detail: 'A decrease of 25 percentage points, or approximately 40% relative, across matched three-month GA4 windows.',
         },
         {
           metric: '10.4K',
@@ -1060,6 +1068,11 @@ export const CASE_STUDIES: CaseStudyData[] = [
     thesis: 'A professional travel agent doesn’t need fewer choices—they need a faster, defensible way to compare and explain the right one.',
     summary:
       'Mondee powers travel agents and enterprise partners managing high-volume, detail-heavy bookings. I designed the core search comparison grammar, inline fare-flexibility decision layer, cross-product package views, and mobile checkout so operational speed never comes at the expense of rule clarity.',
+    card: {
+      title: 'Helping travel agents compare dense inventory and explain fare rules.',
+      outcome: 'Shipped shared comparison and fare-rule patterns across five booking surfaces.',
+      imageCaption: 'Flight search results. Production conversion metrics are confidential; the case study explains the interaction decisions.',
+    },
     confidentialityNote:
       'Shipped enterprise platform work. Screens are shown for portfolio evaluation; partner-specific business rules and internal conversion metrics remain NDA-protected.',
     facts: {
@@ -1217,7 +1230,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Engineered a strict 3-tier scan order: route and times anchor the left, fare and seat urgency anchor the right, and secondary rules sit one deliberate click deeper.',
         tradeoff:
           'Moves granular baggage/penalty tables one click deeper rather than expanding every row by default.',
-        impact: 'Dramatically improved vertical scan speed across 50+ flight results while keeping full detail one click away.',
+        impact: 'Introduced a consistent scan order across 50+ flight results while keeping full detail one click away. A measured scan-speed improvement is not reported.',
         image: '/images/projects/mondee/flow/02-search-results.png',
         alt: 'Mondee flight search results',
       },
@@ -1231,7 +1244,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Designed an inline Flexible Ticket comparison step that pairs price deltas directly with cancellation and change protection rules.',
         tradeoff:
           'Introduces one explicit tier-selection interaction prior to checkout.',
-        impact: 'Prevented downstream rebooking disputes and made upselling flexible fares transparent and defensible.',
+        impact: 'Made cancellation and change conditions visible before checkout. A change in rebooking disputes is not quantified here.',
         image: '/images/projects/mondee/flow/03-flexible-ticket.png',
         alt: 'Mondee flexible ticket options',
       },
@@ -1318,7 +1331,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
     summary:
       'Equora is an end-to-end mobile wallet concept designed for holders who want full self-custody without decoding a noisy day-trader terminal. Across 11 core flow screens and 4 home-architecture explorations, I designed a risk-aware interaction model that removes ceremony from low-risk orientation while introducing intentional, comprehension-first friction before irreversible transfers.',
     facts: {
-      role: 'Lead Product Designer (Independent Concept)',
+      role: 'Product Designer · Independent concept',
       scope: 'End-to-End Mobile App · Onboarding, Custody, Swap, Buy & Transfer',
       timeline: '4 Weeks · Solo Product & Visual System',
       team: 'Solo Product Strategy, Interaction Architecture & Prototyping',
@@ -1548,7 +1561,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
           'Made Receive an instant 1-tap sheet while structuring Send and Swap around explicit recipient, rate, and fee verification.',
         tradeoff:
           'Adds an extra visual checkpoint before outbound funds move.',
-        impact: 'Prevented casual mis-taps on high-stakes actions while keeping everyday navigation effortless.',
+        impact: 'Designed to reduce accidental transfers by making the consequences visible. User comprehension testing remains a next step.',
         image: '/images/projects/equora/flow/10-send.png',
         alt: 'Equora send transaction screen',
       },
@@ -1620,13 +1633,13 @@ export const CASE_STUDIES: CaseStudyData[] = [
       cards: [
         {
           metric: '11',
-          title: 'Production-Ready Flow Screens',
+          title: 'Designed Flow Screens',
           detail: 'End-to-end coverage from onboarding custody through holdings, swap, buy, send, and receive.',
         },
         {
           metric: '4',
           title: 'Home Architecture Iterations',
-          detail: 'Systematic exploration of density vs. calm before locking the shipped hierarchy.',
+          detail: 'Exploration of density and clarity before selecting the concept direction.',
         },
         {
           metric: '1',
@@ -1659,7 +1672,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
     summary:
       'Pranik explores healthcare as an ongoing relationship rather than an isolated symptom checker. Over a 3-week intensive sprint, I designed a connected mobile care ecosystem spanning 12 patient journey screens, a parallel clinician context view, and first-class native interfaces in Hindi and Telugu so patients never have to translate their pain or repeat their story at every handoff.',
     facts: {
-      role: 'Lead Product Designer (End-to-End Concept)',
+      role: 'Product Designer · Independent concept',
       scope: 'Patient App, Clinician View & Native Hindi/Telugu Experiences',
       timeline: '3-Week Intensive Product Sprint',
       team: 'Solo Product Design, Information Architecture & Multilingual UI',
@@ -1909,7 +1922,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
         {
           version: 'Perspective 01',
           label: 'Patient Care Journey',
-          status: 'Shipped',
+          status: 'Selected',
           summary: 'End-to-end mobile architecture from initial symptom concern to reminders and report scanning.',
           whyItMatters: 'Keeps the patient oriented and supported before, during, and after clinical visits.',
           image: '/images/projects/pranik/designs/patients-view.png',
@@ -1917,7 +1930,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
         {
           version: 'Perspective 02',
           label: 'Clinician / Doctor View',
-          status: 'Shipped',
+          status: 'Selected',
           summary: 'Dedicated care-team interface surfacing pre-visit symptom context and scanned reports.',
           whyItMatters: 'Saves consultation time and prevents patients from having to retell their story from scratch.',
           image: '/images/projects/pranik/designs/doctors-view.png',
@@ -1925,7 +1938,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
         {
           version: 'Perspective 03',
           label: 'Native Hindi Experience (हिन्दी)',
-          status: 'Shipped',
+          status: 'Selected',
           summary: 'Full Devanagari interface engineered with script-appropriate vertical rhythm and warm phrasing.',
           whyItMatters: 'Ensures language access is a core product capability rather than an afterthought.',
           image: '/images/projects/pranik/designs/hindi.png',
@@ -1933,7 +1946,7 @@ export const CASE_STUDIES: CaseStudyData[] = [
         {
           version: 'Perspective 04',
           label: 'Native Telugu Experience (తెలుగు)',
-          status: 'Shipped',
+          status: 'Selected',
           summary: 'First-class Telugu care journey preserving identical navigation and card hierarchy.',
           whyItMatters: 'Demonstrates cross-script resilience across South and North Indian languages.',
           image: '/images/projects/pranik/designs/telugu.webp',
@@ -2242,9 +2255,11 @@ export function getCaseStudyBySlug(slug: string): CaseStudyData | undefined {
 }
 
 export function getAdjacentCaseStudies(slug: string): { prev: CaseStudyData; next: CaseStudyData } {
-  const index = CASE_STUDIES.findIndex((item) => item.slug === slug);
+  const order = ['aarna', 'miraee', 'mondee', 'hita', 'equora', 'pranik', 'qualifyze'];
+  const studies = [...CASE_STUDIES].sort((a, b) => order.indexOf(a.slug) - order.indexOf(b.slug));
+  const index = studies.findIndex((item) => item.slug === slug);
   const safeIndex = index === -1 ? 0 : index;
-  const prev = CASE_STUDIES[(safeIndex - 1 + CASE_STUDIES.length) % CASE_STUDIES.length];
-  const next = CASE_STUDIES[(safeIndex + 1) % CASE_STUDIES.length];
+  const prev = studies[(safeIndex - 1 + studies.length) % studies.length];
+  const next = studies[(safeIndex + 1) % studies.length];
   return { prev, next };
 }

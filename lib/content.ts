@@ -16,19 +16,19 @@ export const MARQUEE = [
 
 export const HERO = {
     lines: [
-        [{ t: 'Design' }, { t: 'systems', style: 'outline' as const }],
-        [{ t: 'that' }, { t: 'decide', style: 'accent' as const }],
-        [{ t: 'with people' }],
+        [{ t: 'Product design' }],
+        [{ t: 'for complex', style: 'accent' as const }],
+        [{ t: 'workflows.' }],
     ],
     lead:
-        'I’m Harsha. I design AI, enterprise and fintech products — and for my own, I build and ship the whole thing: web, native and the agent runtime behind it.',
+        'I’m Harsha, a Senior Product Designer at Mondee in Hyderabad. I design enterprise tools and AI products, working from research through release. I also build working products to test how the interactions behave.',
 };
 
 export const STATEMENT =
-    'I design the decision, not just the screen. States, failure paths and the rules behind them come first — then the surface that makes all of it obvious.';
+    'I work on the moments where people need to compare, commit, or recover when something goes wrong.';
 
 export const ABOUT_BODY =
-    'Four years designing products that ship: an enterprise AI platform at Mondee, a two-sided marketplace, a 12-agent consumer product built solo. Nothing here is a template — each system is built from the ground up, and I prototype in production code whenever a static mock would hide the thing that actually matters.';
+    '4+ years in product design across travel, enterprise software, and regulated banking. My work at Mondee includes creator onboarding, corporate travel, and tools for travel agents. I work with product managers, engineers, and operations teams; on independent projects, I design and build the implementation too.';
 
 export interface Capability {
     num: string;
@@ -86,14 +86,14 @@ export const EXPERIENCE: Role[] = [
         role: 'Senior Product Designer',
         company: 'Mondee',
         detail:
-            'Sole designer across Aarna AI and Miraee. Rebuilt a dense multi-step supplier flow as a conversation-first experience — listing volume tripled, drop-off fell 40%, and the product scaled past 10K active users. Own the design system behind both: tokens, component library and interaction patterns across 50+ screens and two platforms.',
+            'Product design across Aarna, Miraee, and B2B booking tools. Aarna’s creator step-two abandonment fell from 62% to 37% after launch; monthly listings grew from approximately 350 to 1,100. The marketplace reached 10.4K cumulative signups in six months. Built shared tokens, components, and interaction patterns with product and engineering partners.',
     },
     {
         period: '2026 · Self-initiated',
         role: 'Designer & Builder — Hita',
         company: 'Independent',
         detail:
-            'Sole designer on a live consumer AI product, then implemented and shipped it myself in Next.js, React Native, Supabase and the Claude API. Evidence I can take an ambiguous problem all the way to deployed, validated software.',
+            'Designed and built a working travel companion across web, React Native, backend, and AI orchestration. Tested with six friends-and-family participants over two weekends; their difficulty finding location sharing changed the navigation.',
     },
     {
         period: 'Nov 2022 — Jul 2023',
@@ -121,11 +121,11 @@ export const EXPERIENCE: Role[] = [
 /** Frame names down the left gutter, matching the section order. */
 export const FRAMES = [
     { id: 'cover', label: 'Cover' },
-    { id: 'about', label: 'About' },
-    { id: 'capabilities', label: 'Capabilities' },
     { id: 'work', label: 'Selected work' },
+    { id: 'about', label: 'About' },
     { id: 'build', label: 'Built end to end' },
-    { id: 'open-source', label: 'Open source' },
     { id: 'experience', label: 'Experience' },
+    { id: 'explorations', label: 'Explorations' },
+    { id: 'open-source', label: 'Open source' },
     { id: 'contact', label: 'Contact' },
 ];

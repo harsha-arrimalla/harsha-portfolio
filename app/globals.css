@@ -13,7 +13,7 @@
   --panel: #13161d;
   --ink: #f4f5f7;
   --ink-soft: #9ba2ae;
-  --ink-faint: #5c646f;
+  --ink-faint: #8b949f;
   --rule: rgba(255, 255, 255, 0.14);
   --rule-soft: rgba(255, 255, 255, 0.07);
   --accent: #3d4dff;
@@ -43,7 +43,7 @@
     --panel: #ffffff;
     --ink: #08090c;
     --ink-soft: #545c67;
-    --ink-faint: #878f9a;
+    --ink-faint: #5b636d;
     --rule: rgba(8, 9, 12, 0.16);
     --rule-soft: rgba(8, 9, 12, 0.08);
     --accent: #2433e8;
@@ -60,7 +60,7 @@
   --panel: #ffffff;
   --ink: #08090c;
   --ink-soft: #545c67;
-  --ink-faint: #878f9a;
+  --ink-faint: #5b636d;
   --rule: rgba(8, 9, 12, 0.16);
   --rule-soft: rgba(8, 9, 12, 0.08);
   --accent: #2433e8;
@@ -505,6 +505,8 @@ body::before {
   transform: translateY(-110%);
 }
 
+.hx-header:focus-within { transform: none; }
+
 .hx-header-inner {
   display: flex;
   align-items: center;
@@ -524,6 +526,7 @@ body::before {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   color: #fff;
+  min-width: 0;
 }
 
 .hx-wordmark span {
@@ -571,13 +574,14 @@ body::before {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-shrink: 0;
 }
 
 .hx-theme-toggle,
 .hx-menu-btn {
   display: grid;
   place-items: center;
-  height: 36px;
+  height: 44px;
   padding: 0 14px;
   border: 1px solid rgba(255, 255, 255, 0.3);
   border-radius: 999px;
@@ -591,7 +595,7 @@ body::before {
 }
 
 .hx-theme-toggle {
-  width: 36px;
+  width: 44px;
   padding: 0;
 }
 
@@ -605,10 +609,30 @@ body::before {
   z-index: 105;
   background: var(--ground);
   padding: calc(84px + env(safe-area-inset-top, 0px)) var(--gutter) var(--gutter);
-  display: flex;
+  display: none;
   flex-direction: column;
   justify-content: center;
   gap: 4px;
+  width: 100%;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  color: var(--ink);
+}
+
+.hx-drawer[open] { display: flex; }
+.hx-drawer nav { display: flex; flex-direction: column; gap: 16px; }
+.hx-drawer-close { position: absolute; top: 20px; right: var(--gutter); min-height: 44px; }
+.hx-drawer::backdrop { background: var(--ground); }
+
+@media (max-width: 480px) {
+  .hx-header-inner { gap: 8px; }
+  .hx-header-right { gap: 6px; }
+  .hx-wordmark { font-size: 11px; font-stretch: 100%; letter-spacing: 0; }
+  .hx-wordmark span { display: none; }
+  .hx-menu-btn { padding-inline: 10px; }
 }
 
 .hx-drawer a {
@@ -1303,6 +1327,8 @@ body::before {
 }
 
 .hx-footer-col {
+  min-width: 0;
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1653,4 +1679,3 @@ body::before {
     gap: 22px;
   }
 }
-
